@@ -1,0 +1,6 @@
+{
+  "name": "Garage Finder",
+  "description": "Find nearby vehicle garages and roadside assistance in Chandrapur, Maharashtra across bikes, scooters, cars, SUVs, trucks, buses, and commercial vehicles.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
