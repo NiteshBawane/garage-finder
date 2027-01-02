@@ -17,6 +17,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
+import { getEmergencyIssueById, type EmergencyIssueId } from '../data/emergencyIssues';
 import { extractLocalityFromAddress, formatDistanceKm } from '../lib/geo';
 import type { RouteTarget, UnifiedGarageItem } from '../types/garage';
 
@@ -264,6 +265,7 @@ interface PlacesNearbyLoaderProps {
   centerLat: number;
   centerLng: number;
   vehicleCategory: string;
+  emergencyIssueId?: EmergencyIssueId | null;
   radiusKm?: number;
   refreshNonce?: number;
   onPlacesFound: (items: UnifiedGarageItem[]) => void;
@@ -275,6 +277,7 @@ function PlacesNearbyLoader({
   centerLat,
   centerLng,
   vehicleCategory,
+  emergencyIssueId = null,
   radiusKm = 20,
   refreshNonce = 0,
   onPlacesFound,
@@ -291,7 +294,7 @@ function PlacesNearbyLoader({
   });
 
   const effectiveRadiusMeters = Math.min(50000, Math.max(1000, Math.round(radiusKm * 1000)));
-  const searchKey = `${queryText.trim().toLowerCase()}|${centerLat.toFixed(3)},${centerLng.toFixed(3)}|${vehicleCategory}|${effectiveRadiusMeters}|${refreshNonce}`;
+  const searchKey = `${queryText.trim().toLowerCase()}|${centerLat.toFixed(3)},${centerLng.toFixed(3)}|${vehicleCategory}|${emergencyIssueId ?? ''}|${effectiveRadiusMeters}|${refreshNonce}`;
 
   useEffect(() => {
     if (!placesLib) return;
@@ -301,8 +304,10 @@ function PlacesNearbyLoader({
     lastSearchKeyRef.current = searchKey;
     onStatusRef.current(true, null);
 
-    const categoryPhrase =
-      vehicleCategory === 'two-wheeler'
+    const emergencyIssue = getEmergencyIssueById(emergencyIssueId);
+    const categoryPhrase = emergencyIssue
+      ? emergencyIssue.placesQuery
+      : vehicleCategory === 'two-wheeler'
         ? 'bike scooter repair garage'
         : vehicleCategory === 'truck'
           ? 'truck repair garage workshop'
@@ -422,6 +427,7 @@ interface GoogleMapsViewProps {
   enableLivePlacesSearch?: boolean;
   searchQueryText?: string;
   vehicleCategory?: string;
+  emergencyIssueId?: EmergencyIssueId | null;
   radiusKm?: number;
   searchRefreshNonce?: number;
   onPlacesFound?: (items: UnifiedGarageItem[]) => void;
@@ -442,6 +448,7 @@ export function GoogleMapsView({
   enableLivePlacesSearch = false,
   searchQueryText = 'Chandrapur',
   vehicleCategory = 'all',
+  emergencyIssueId = null,
   radiusKm = 20,
   searchRefreshNonce = 0,
   onPlacesFound,
@@ -499,6 +506,7 @@ export function GoogleMapsView({
               centerLat={searchCenter.lat}
               centerLng={searchCenter.lng}
               vehicleCategory={vehicleCategory}
+              emergencyIssueId={emergencyIssueId}
               radiusKm={radiusKm}
               refreshNonce={searchRefreshNonce}
               onPlacesFound={onPlacesFound}

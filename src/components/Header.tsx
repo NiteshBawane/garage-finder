@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Menu, X } from 'lucide-react';
+import { Menu, Siren, X } from 'lucide-react';
 
 interface HeaderProps {
   activeView: 'home' | 'register';
@@ -7,6 +7,7 @@ interface HeaderProps {
   isSignedIn: boolean;
   onNavigate: (sectionId: string) => void;
   onOpenRegistrationPage: (tab: 'user' | 'owner') => void;
+  onOpenEmergency: () => void;
 }
 
 const NAV_ITEMS = [
@@ -23,6 +24,7 @@ export function Header({
   isSignedIn,
   onNavigate,
   onOpenRegistrationPage,
+  onOpenEmergency,
 }: HeaderProps) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -98,8 +100,20 @@ export function Header({
           })}
         </nav>
 
-        {/* Zone 3: Single primary action + mobile menu toggle */}
-        <div className="flex shrink-0 items-center gap-3">
+        {/* Zone 3: Emergency CTA + primary action + mobile menu toggle */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              onOpenEmergency();
+            }}
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-red-600 px-3 text-xs font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-red-700 sm:px-3.5 sm:text-sm"
+          >
+            <Siren className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Emergency</span>
+          </button>
+
           <button
             type="button"
             onClick={() => onOpenRegistrationPage('user')}

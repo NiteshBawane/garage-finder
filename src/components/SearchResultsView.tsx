@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { VEHICLE_CATEGORIES } from '../data/demoGarages';
+import { getEmergencyIssueById } from '../data/emergencyIssues';
 import { calculateDistanceKm, formatDistanceKm } from '../lib/geo';
 import type {
   RouteTarget,
@@ -44,6 +45,7 @@ interface SearchResultsViewProps {
   onPlacesFound: (items: UnifiedGarageItem[]) => void;
   onPlacesStatusChange: (loading: boolean, error: string | null) => void;
   onCategoryFilterChange: (category: VehicleCategoryId) => void;
+  onClearEmergencyIssue?: () => void;
   onResetFilters: () => void;
   onOpenGarageDetail: (garage: UnifiedGarageItem) => void;
   onSaveGarage: (garage: UnifiedGarageItem) => void;
@@ -77,6 +79,7 @@ export function SearchResultsView({
   onPlacesFound,
   onPlacesStatusChange,
   onCategoryFilterChange,
+  onClearEmergencyIssue,
   onResetFilters,
   onOpenGarageDetail,
   onSaveGarage,
@@ -160,6 +163,8 @@ export function SearchResultsView({
       ? 'All vehicles'
       : CATEGORY_LABELS[query.vehicleCategory] ?? query.vehicleCategory;
 
+  const activeEmergencyIssue = getEmergencyIssueById(query.emergencyIssueId);
+
   const isLoadingAny = isLoadingDb || isLoadingPlaces;
 
   return (
@@ -193,6 +198,23 @@ export function SearchResultsView({
                     })()}
               </span>
             </p>
+            {activeEmergencyIssue && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-800">
+                  <span>Emergency: {activeEmergencyIssue.label}</span>
+                  {onClearEmergencyIssue && (
+                    <button
+                      type="button"
+                      onClick={onClearEmergencyIssue}
+                      aria-label="Clear emergency issue filter"
+                      className="rounded-full p-0.5 text-red-700 hover:bg-red-100"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -540,6 +562,7 @@ export function SearchResultsView({
                 enableLivePlacesSearch
                 searchQueryText={query.location}
                 vehicleCategory={query.vehicleCategory}
+                emergencyIssueId={query.emergencyIssueId ?? null}
                 radiusKm={radiusKm ?? 20}
                 searchRefreshNonce={searchRefreshNonce}
                 onPlacesFound={onPlacesFound}

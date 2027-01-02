@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -9,14 +9,21 @@ import {
   Search,
 } from 'lucide-react';
 import { VEHICLE_CATEGORIES } from '../data/demoGarages';
+import {
+  getSavedSpeechLanguage,
+  saveSpeechLanguage,
+  type SpeechLanguageCode,
+} from '../lib/speechRecognition';
 import type { LocationState, VehicleCategoryId } from '../types/garage';
 import { ImageWithFallback } from './ImageWithFallback';
 import { PlacesSearchInput, type SelectedPlaceLocation } from './PlacesSearchInput';
+import { VoiceInputButton } from './VoiceInputButton';
 
 interface HeroSectionProps {
   mapsConfigured: boolean;
   locationInput: string;
   onLocationInputChange: (value: string) => void;
+  onVoiceSearch?: (spokenLocation: string) => void;
   onPlaceSelect: (place: SelectedPlaceLocation) => void;
   selectedCategory: VehicleCategoryId;
   onCategoryChange: (category: VehicleCategoryId) => void;
@@ -34,6 +41,7 @@ export function HeroSection({
   mapsConfigured,
   locationInput,
   onLocationInputChange,
+  onVoiceSearch,
   onPlaceSelect,
   selectedCategory,
   onCategoryChange,
@@ -44,6 +52,18 @@ export function HeroSection({
   isSearching,
   biasCenter,
 }: HeroSectionProps) {
+  const [speechLang, setSpeechLang] = useState<SpeechLanguageCode>(() =>
+    getSavedSpeechLanguage()
+  );
+  const [voiceInterim, setVoiceInterim] = useState('');
+  const [voiceError, setVoiceError] = useState('');
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
+
+  const handleLanguageChange = (nextLang: SpeechLanguageCode) => {
+    setSpeechLang(nextLang);
+    saveSpeechLanguage(nextLang);
+  };
+
   const isLocating = locationState.status === 'loading';
   const hasLocationError =
     locationState.status === 'denied' ||
@@ -102,12 +122,29 @@ export function HeroSection({
               {/* Inputs grid */}
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label
-                    htmlFor="location-input"
-                    className="mb-1.5 block text-sm font-medium text-slate-700"
-                  >
-                    Location or locality
-                  </label>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="location-input"
+                      className="block text-sm font-medium text-slate-700"
+                    >
+                      Location or locality
+                    </label>
+                    <VoiceInputButton
+                      language={speechLang}
+                      onLanguageChange={handleLanguageChange}
+                      showLanguageSelect
+                      ariaLabel="Speak location or locality"
+                      onInterim={setVoiceInterim}
+                      onError={setVoiceError}
+                      onListeningChange={setIsVoiceListening}
+                      onResult={(spokenText) => {
+                        setVoiceError('');
+                        setVoiceInterim('');
+                        onLocationInputChange(spokenText);
+                        onVoiceSearch?.(spokenText);
+                      }}
+                    />
+                  </div>
                   {mapsConfigured ? (
                     <PlacesSearchInput
                       id="location-input"
@@ -168,6 +205,29 @@ export function HeroSection({
                   </div>
                 </div>
               </div>
+
+              {/* Voice recognition live status / error feedback */}
+              {(isVoiceListening || voiceInterim) && (
+                <div
+                  role="status"
+                  className="mt-3 flex items-center gap-2 rounded-lg bg-[#F0FAF6] px-3.5 py-2 text-sm text-[#0F6E50]"
+                >
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-red-500" aria-hidden="true" />
+                  <span className="truncate">
+                    {voiceInterim ? `Heard: "${voiceInterim}"` : 'Listening… say an area like Tukum, Civil Lines, or Nagpur'}
+                  </span>
+                </div>
+              )}
+
+              {voiceError && (
+                <div
+                  role="alert"
+                  className="mt-3 flex items-start gap-2 rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+                  <span>{voiceError}</span>
+                </div>
+              )}
 
               {/* Validation error feedback */}
               {validationError && (

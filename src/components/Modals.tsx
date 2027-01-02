@@ -13,9 +13,19 @@ import {
   X,
 } from 'lucide-react';
 import { VEHICLE_CATEGORIES } from '../data/demoGarages';
+import {
+  EMERGENCY_ISSUES,
+  type EmergencyIssueId,
+} from '../data/emergencyIssues';
+import {
+  getSavedSpeechLanguage,
+  saveSpeechLanguage,
+  type SpeechLanguageCode,
+} from '../lib/speechRecognition';
 import { submitRoadsideRequestInDb } from '../services/api';
 import type { ActiveModal, UnifiedGarageItem } from '../types/garage';
 import { GarageMiniMap } from './GoogleMapsView';
+import { VoiceInputButton } from './VoiceInputButton';
 
 interface ModalsProps {
   modal: ActiveModal;
@@ -24,6 +34,8 @@ interface ModalsProps {
   userLocation: { lat: number; lng: number } | null;
   onGetDirections: (garage: UnifiedGarageItem) => void;
   onSaveGarage: (garage: UnifiedGarageItem) => void;
+  onEmergencySearch: (issueId: EmergencyIssueId) => void;
+  onSwitchToRoadside: (issueLabel?: string) => void;
   savedKeys: string[];
 }
 
@@ -98,14 +110,98 @@ function ModalShell({
   );
 }
 
+function EmergencyAssistanceModal({
+  onClose,
+  onSearchByIssue,
+  onLogRoadsideRequest,
+}: {
+  onClose: () => void;
+  onSearchByIssue: (issueId: EmergencyIssueId) => void;
+  onLogRoadsideRequest: (issueLabel: string) => void;
+}) {
+  const [selectedId, setSelectedId] = useState<EmergencyIssueId>('car-not-starting');
+  const selectedIssue =
+    EMERGENCY_ISSUES.find((item) => item.id === selectedId) ?? EMERGENCY_ISSUES[0];
+
+  return (
+    <ModalShell
+      title="Emergency Assistance"
+      subtitle="Select your vehicle issue to find matching nearby garages immediately."
+      onClose={onClose}
+    >
+      <div className="space-y-4">
+        <div
+          role="radiogroup"
+          aria-label="Select emergency vehicle issue"
+          className="grid gap-2.5 sm:grid-cols-2"
+        >
+          {EMERGENCY_ISSUES.map((issue) => {
+            const isSelected = issue.id === selectedId;
+            return (
+              <button
+                key={issue.id}
+                type="button"
+                role="radio"
+                aria-checked={isSelected}
+                onClick={() => setSelectedId(issue.id)}
+                className={`flex min-h-[68px] flex-col items-start justify-center rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+                  isSelected
+                    ? 'border-red-500 bg-red-50 text-red-950 ring-1 ring-red-500/30'
+                    : 'border-slate-200 bg-white text-[#102A43] hover:border-slate-300 hover:bg-slate-50'
+                }`}
+              >
+                <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold">
+                  <span>{issue.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`h-4 w-4 shrink-0 rounded-full border-2 ${
+                      isSelected ? 'border-red-600 bg-red-600' : 'border-slate-300 bg-white'
+                    }`}
+                  />
+                </span>
+                <span className="mt-0.5 text-xs leading-snug text-slate-600">
+                  {issue.description}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-2.5 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <button
+            type="button"
+            onClick={() => onLogRoadsideRequest(selectedIssue.label)}
+            className="min-h-[42px] rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-[#102A43] transition-colors hover:bg-slate-50"
+          >
+            Save Breakdown Request
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onSearchByIssue(selectedId);
+              onClose();
+            }}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-red-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-red-700"
+          >
+            <span>Find Matching Garages</span>
+          </button>
+        </div>
+      </div>
+    </ModalShell>
+  );
+}
+
 function RoadsideModal({
   onClose,
   userLocation,
+  initialIssueLabel,
 }: {
   onClose: () => void;
   userLocation: { lat: number; lng: number } | null;
+  initialIssueLabel?: string;
 }) {
-  const [issueType, setIssueType] = useState('Flat tyre / puncture');
+  const [issueType, setIssueType] = useState(initialIssueLabel || 'Flat tyre / puncture');
   const [vehicleType, setVehicleType] = useState('Car');
   const [locationText, setLocationText] = useState(
     userLocation
@@ -117,6 +213,15 @@ function RoadsideModal({
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [savedId, setSavedId] = useState<number | null>(null);
+  const [speechLang, setSpeechLang] = useState<SpeechLanguageCode>(() =>
+    getSavedSpeechLanguage()
+  );
+  const [voiceError, setVoiceError] = useState('');
+
+  const handleSpeechLangChange = (nextLang: SpeechLanguageCode) => {
+    setSpeechLang(nextLang);
+    saveSpeechLanguage(nextLang);
+  };
 
   const issues = [
     'Flat tyre / puncture',
@@ -238,9 +343,19 @@ function RoadsideModal({
             </div>
 
             <div>
-              <label htmlFor="rsa-loc" className="mb-1.5 block text-sm font-medium text-slate-700">
-                Breakdown location / landmark
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="rsa-loc" className="block text-sm font-medium text-slate-700">
+                  Breakdown location / landmark
+                </label>
+                <VoiceInputButton
+                  language={speechLang}
+                  onLanguageChange={handleSpeechLangChange}
+                  showLanguageSelect
+                  ariaLabel="Speak breakdown location"
+                  onError={setVoiceError}
+                  onResult={(spoken) => setLocationText(spoken)}
+                />
+              </div>
               <input
                 id="rsa-loc"
                 type="text"
@@ -252,9 +367,19 @@ function RoadsideModal({
             </div>
 
             <div>
-              <label htmlFor="rsa-notes" className="mb-1.5 block text-sm font-medium text-slate-700">
-                Notes (optional)
-              </label>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <label htmlFor="rsa-notes" className="block text-sm font-medium text-slate-700">
+                  Notes (optional)
+                </label>
+                <VoiceInputButton
+                  language={speechLang}
+                  ariaLabel="Speak notes"
+                  onError={setVoiceError}
+                  onResult={(spoken) =>
+                    setNotes((prev) => (prev.trim() ? `${prev.trim()} ${spoken}` : spoken))
+                  }
+                />
+              </div>
               <textarea
                 id="rsa-notes"
                 rows={2}
@@ -264,6 +389,12 @@ function RoadsideModal({
                 className="w-full rounded-xl border border-slate-300 p-3 text-sm text-[#102A43]"
               />
             </div>
+
+            {voiceError && (
+              <div role="alert" className="rounded-lg bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">
+                {voiceError}
+              </div>
+            )}
 
             {error && (
               <div role="alert" className="rounded-lg bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
@@ -514,13 +645,29 @@ export function Modals({
   userLocation,
   onGetDirections,
   onSaveGarage,
+  onEmergencySearch,
+  onSwitchToRoadside,
   savedKeys,
 }: ModalsProps) {
   if (modal.type === 'none') return null;
 
   switch (modal.type) {
+    case 'emergency':
+      return (
+        <EmergencyAssistanceModal
+          onClose={onClose}
+          onSearchByIssue={onEmergencySearch}
+          onLogRoadsideRequest={(label) => onSwitchToRoadside(label)}
+        />
+      );
     case 'roadside':
-      return <RoadsideModal onClose={onClose} userLocation={userLocation} />;
+      return (
+        <RoadsideModal
+          onClose={onClose}
+          userLocation={userLocation}
+          initialIssueLabel={modal.initialIssueLabel}
+        />
+      );
     case 'garage-detail':
       return (
         <GarageDetailModal

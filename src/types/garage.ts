@@ -148,6 +148,7 @@ export interface SearchQuery {
   location: string;
   vehicleCategory: VehicleCategoryId;
   usingCoordinates: boolean;
+  emergencyIssueId?: import('../data/emergencyIssues').EmergencyIssueId | null;
   coordinates?: {
     latitude: number;
     longitude: number;
@@ -193,6 +194,7 @@ export type AppView = 'home' | 'register';
 
 export type ActiveModal =
   | { type: 'none' }
-  | { type: 'roadside' }
+  | { type: 'emergency' }
+  | { type: 'roadside'; initialIssueLabel?: string }
   | { type: 'garage-detail'; garage: UnifiedGarageItem }
   | { type: 'legal'; document: 'privacy' | 'terms' };

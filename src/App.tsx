@@ -16,6 +16,7 @@ import { Modals } from './components/Modals';
 import { RegistrationPage } from './components/RegistrationPage';
 import type { SelectedPlaceLocation } from './components/PlacesSearchInput';
 import { CHANDRAPUR_CENTER_LABEL } from './data/demoGarages';
+import { getEmergencyIssueById, type EmergencyIssueId } from './data/emergencyIssues';
 import { auth } from './lib/firebase';
 import {
   bookmarkGarageInDb,
@@ -311,6 +312,38 @@ export default function App({ mapsConfigured }: AppProps) {
     }
   };
 
+  const handleEmergencySearch = async (issueId: EmergencyIssueId) => {
+    const issue = getEmergencyIssueById(issueId);
+    setValidationError('');
+    setActiveQuery((prev) => ({
+      ...prev,
+      emergencyIssueId: issueId,
+    }));
+    showToast(`Searching nearby garages for: ${issue?.label ?? 'Emergency'}`);
+    scrollToSection('find-garage');
+
+    if (!userLocation) {
+      const nextState = await requestBrowserLocation();
+      setLocationState(nextState);
+      if (nextState.status === 'success' && nextState.coordinates) {
+        const coords = {
+          lat: nextState.coordinates.latitude,
+          lng: nextState.coordinates.longitude,
+        };
+        setUserLocation(coords);
+        setSearchCenter(coords);
+        setLocationInput('Current Location');
+        setActiveQuery((prev) => ({
+          ...prev,
+          location: 'Current Location',
+          usingCoordinates: true,
+          coordinates: nextState.coordinates,
+          emergencyIssueId: issueId,
+        }));
+      }
+    }
+  };
+
   const handleResetFilters = () => {
     setLocationInput(CHANDRAPUR_CENTER_LABEL);
     setLastSelectedPlaceLabel(CHANDRAPUR_CENTER_LABEL.toLowerCase());
@@ -325,6 +358,7 @@ export default function App({ mapsConfigured }: AppProps) {
       location: CHANDRAPUR_CENTER_LABEL,
       vehicleCategory: 'all',
       usingCoordinates: false,
+      emergencyIssueId: null,
     });
   };
 
@@ -427,6 +461,7 @@ export default function App({ mapsConfigured }: AppProps) {
         isSignedIn={isSignedIn}
         onNavigate={scrollToSection}
         onOpenRegistrationPage={openRegistrationPage}
+        onOpenEmergency={() => setModal({ type: 'emergency' })}
       />
 
       {toastMessage && (
@@ -493,6 +528,22 @@ export default function App({ mapsConfigured }: AppProps) {
                   setLocationState({ status: 'idle', message: '' });
                 }
               }}
+              onVoiceSearch={(spokenText) => {
+                const cleaned = spokenText.trim();
+                if (cleaned.length < 2) return;
+                setValidationError('');
+                setLocationInput(cleaned);
+                if (mapsConfigured) {
+                  setGeocodeRequest({ text: cleaned, nonce: Date.now() });
+                }
+                setActiveQuery({
+                  location: cleaned,
+                  vehicleCategory: selectedCategory,
+                  usingCoordinates: false,
+                });
+                showToast(`Searching garages near "${cleaned}"`);
+                scrollToSection('find-garage');
+              }}
               onPlaceSelect={handlePlaceSelect}
               biasCenter={userLocation ?? searchCenter}
               selectedCategory={selectedCategory}
@@ -528,6 +579,9 @@ export default function App({ mapsConfigured }: AppProps) {
               onCategoryFilterChange={(categoryId) =>
                 handleCategoryPick(categoryId, false)
               }
+              onClearEmergencyIssue={() =>
+                setActiveQuery((prev) => ({ ...prev, emergencyIssueId: null }))
+              }
               onResetFilters={handleResetFilters}
               onOpenGarageDetail={(garage) =>
                 setModal({ type: 'garage-detail', garage })
@@ -546,7 +600,7 @@ export default function App({ mapsConfigured }: AppProps) {
             <HowItWorks />
 
             <RoadsideAssistance
-              onRequestMechanic={() => setModal({ type: 'roadside' })}
+              onRequestMechanic={() => setModal({ type: 'emergency' })}
             />
 
             <OwnerRegistrationSection
@@ -573,6 +627,10 @@ export default function App({ mapsConfigured }: AppProps) {
         userLocation={userLocation}
         onGetDirections={handleGetDirections}
         onSaveGarage={(garage) => void handleSaveGarage(garage)}
+        onEmergencySearch={(issueId) => void handleEmergencySearch(issueId)}
+        onSwitchToRoadside={(issueLabel) =>
+          setModal({ type: 'roadside', initialIssueLabel: issueLabel })
+        }
         savedKeys={savedKeys}
       />
     </div>
